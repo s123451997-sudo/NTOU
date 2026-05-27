@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡通版：ROV 走格子淨海大冒險</title>
+    <style>
+        /* CSS 樣式設定 */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', '微軟正黑體', sans-serif;
+            background-color: #0c1a30;
+        }
+
+        /* 遊戲舞台容器：置中對齊 */
+        .game-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 卡通風方格海底背景 */
+        .ocean-grid {
+            position: relative;
+            width: 800px;  /* 80px * 10 格 */
+            height: 560px; /* 80px * 7 格 */
+            background-color: #1ba1e2;
+            /* 利用 CSS 漸層繪製卡通感的海底方格線 */
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.15) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.15) 2px, transparent 2px);
+            background-size: 80px 80px; /* 每格大小為 80x80 像素 */
+            border: 8px solid #004b75;
+            border-radius: 20px;
+            box-shadow: 0 15px 0 #002d47, 0 25px 30px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        /* 卡通太陽光芒效果（頂部深淺漸層） */
+        .ocean-grid::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.2), transparent);
+            pointer-events: none;
+        }
+
+        /* 右上角卡通積分板 */
+        .score-board {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ff5722;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 22px;
+            font-weight: bold;
+            border: 4px solid #fff;
+            box-shadow: 0 5px 0 #b33610, 0 5px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        /* 操作提示 */
+        .instruction {
+            position: absolute;
+            bottom: 15px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 16px;
+            z-index: 10;
+        }
+
+        /* 主角：水下 ROV (大小剛好融入一格 80x80) */
+        .rov {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            z-index: 5;
+            /* 讓移動時有平滑的卡通格進動畫感 */
+            transition: left 0.15s ease-out, top 0.15s ease-out, transform 0.15s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 卡通胖胖 ROV 機體 */
+        .rov-body {
+            width: 65px;
+            height: 55px;
+            background: #ffeb3b; /* 鮮黃色 */
+            border: 4px solid #222;
+            border-radius: 20px;
+            position: relative;
+            box-shadow: inset -4px -4px 0px rgba(0,0,0,0.15);
+        }
+
+        /* 圓圓大頭燈 */
+        .headlight {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #00e5ff;
+            border: 3px solid #222;
+            border-radius: 50%;
+            right: -6px;
+            top: 15px;
+            box-shadow: 0 0 10px #00e5ff;
+        }
+
+        /* 後方小螺旋槳 */
+        .propeller {
+            position: absolute;
+            width: 10px;
+            height: 25px;
+            background: #ff5722;
+            border: 3px solid #222;
+            left: -12px;
+            top: 12px;
+            border-radius: 5px;
+            animation: spin 0.3s infinite linear;
+        }
+
+        @keyframes spin {
+            0% { transform: scaleY(1); }
+            50% { transform: scaleY(-1); }
+            100% { transform: scaleY(1); }
+        }
+
+        /* 海洋垃圾共通設定 */
+        .trash {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 垃圾的卡通形狀內襯 */
+        .trash-inner {
+            width: 45px;
+            height: 45px;
+            border: 4px solid #222;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+        }
+
+        /* 寶特瓶樣式 */
+        .trash-bottle {
+            background: #a5d6a7;
+            border-radius: 8px;
+            position: relative;
+        }
+        .trash-bottle::before {
+            content: ''; position: absolute; top: -8px; left: 14px;
+            width: 10px; height: 8px; background: #81c784; border: 4px solid #222;
+        }
+
+        /* 鋁罐樣式 */
+        .trash-can {
+            background: #ff8a80;
+            border-radius: 12px;
+        }
+
+        /* 廢輪胎樣式 */
+        .trash-tire {
+            background: #757575;
+            border-radius: 50%;
+        }
+
+        /* 垃圾被吃掉（碰撞成功）的煙霧動畫 */
+        .trash.collected {
+            transform: scale(0) rotate(180deg);
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="ocean-grid" id="gridStage">
+            
+            <div class="score-board">得分: <span id="score">0</span></div>
+            
+            <div class="instruction">控制：使用鍵盤 【↑ ↓ ← →】 移動 ROV 清理垃圾！</div>
+
+            <div class="rov" id="rov">
+                <div class="rov-body">
+                    <div class="propeller"></div>
+                    <div class="headlight"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // 遊戲地圖參數設定
+        const GRID_SIZE = 80;  // 每格是 80x80 像素
+        const COLS = 10;       // 橫向有 10 格 (0 到 9)
+        const ROWS = 7;        // 縱向有 7 格 (0 到 6)
+
+        // ROV 的初始格子座標 (放在地圖中間偏左)
+        let rovX = 2; 
+        let rovY = 3;
+
+        let score = 0;
+        // 用來記錄畫面上所有垃圾座標與狀態的陣列
+        let trashList = [];
+
+        const rovElement = document.getElementById('rov');
+        const gridStage = document.getElementById('gridStage');
+        const scoreDisplay = document.getElementById('score');
+
+        // 更新 ROV 在網頁上的絕對畫面位置
+        function updateRovPosition() {
+            rovElement.style.left = `${rovX * GRID_SIZE}px`;
+            rovElement.style.top = `${rovY * GRID_SIZE}px`;
+        }
+
+        // 隨機在方格上生成 3 個不重複位置的垃圾
+        function spawnTrashGrid() {
+            // 清除舊的垃圾 DOM 節點
+            const oldTrash = document.querySelectorAll('.trash');
+            oldTrash.forEach(t => t.remove());
+            trashList = [];
+
+            const trashTypes = ['trash-bottle', 'trash-can', 'trash-tire'];
+
+            while (trashList.length < 3) {
+                // 隨機決定格子座標
+                let tX = Math.floor(Math.random() * COLS);
+                let tY = Math.floor(Math.random() * ROWS);
+
+                // 避免垃圾生在 ROV 的起點格子，也避免生在重複的格子上
+                if ((tX === rovX && tY === rovY) || trashList.some(t => t.x === tX && t.y === tY)) {
+                    continue; 
+                }
+
+                // 建立垃圾的 HTML 結構
+                let trashDiv = document.createElement('div');
+                trashDiv.classList.add('trash');
+                trashDiv.style.left = `${tX * GRID_SIZE}px`;
+                trashDiv.style.top = `${tY * GRID_SIZE}px`;
+
+                let innerDiv = document.createElement('div');
+                innerDiv.classList.add('trash-inner', trashTypes[trashList.length]);
+                trashDiv.appendChild(innerDiv);
+                
+                gridStage.appendChild(trashDiv);
+
+                // 將垃圾資料存進陣列，方便後續碰撞偵測
+                trashList.push({
+                    x: tX,
+                    y: tY,
+                    element: trashDiv,
+                    collected: false
+                });
+            }
+        }
+
+        // 碰撞檢查機制：檢查 ROV 當前格子有沒有垃圾
+        function checkCollision() {
+            trashList.forEach(trash => {
+                if (!trash.collected && trash.x === rovX && trash.y === rovY) {
+                    trash.collected = true;
+                    trash.element.classList.add('collected'); // 觸發縮小消失動畫
+                    
+                    // 加分並更新畫面
+                    score += 1;
+                    scoreDisplay.textContent = score;
+                }
+            });
+
+            // 如果 3 個垃圾都被吃光了，1秒後再度重新生成
+            if (trashList.every(t => t.collected)) {
+                setTimeout(() => {
+                    spawnTrashGrid();
+                }, 1000);
+            }
+        }
+
+        // 監聽鍵盤事件：操控上下左右移動
+        window.addEventListener('keydown', (event) => {
+            let moved = false;
+
+            switch(event.key) {
+                case 'ArrowUp':
+                case 'Up':
+                    if (rovY > 0) { rovY--; moved = true; }
+                    break;
+                case 'ArrowDown':
+                case 'Down':
+                    if (rovY < ROWS - 1) { rovY++; moved = true; }
+                    break;
+                case 'ArrowLeft':
+                case 'Left':
+                    if (rovX > 0) { rovX--; moved = true; }
+                    rovElement.style.transform = 'scaleX(-1)'; // 往左移時，讓 ROV 圖片水平翻轉
+                    break;
+                case 'ArrowRight':
+                case 'Right':
+                    if (rovX < COLS - 1) { rovX++; moved = true; }
+                    rovElement.style.transform = 'scaleX(1)';  // 往右移時，恢復正常朝右
+                    break;
+                default:
+                    return; // 按到其他鍵則不處理
+            }
+
+            if (moved) {
+                event.preventDefault(); // 防止按上下鍵時導致瀏覽器視窗滾動
+                updateRovPosition();   // 更新 ROV 座標
+                checkCollision();      // 每走一步，就檢查有沒有撞到垃圾
+            }
+        });
+
+        // 遊戲初始化
+        updateRovPosition();
+        spawnTrashGrid();
+    </script>
+</body>
+</html>
